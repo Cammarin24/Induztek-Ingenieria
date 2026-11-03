@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.protocolosinduztekapp.navegations.Routes
@@ -78,6 +79,23 @@ fun DashboardScreen(navController: NavController, totalRegistros: Int) {
                 Icon(Icons.Default.ElectricalServices, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Ver Equipos")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Botón de Cerrar Sesión
+            Button(
+                onClick = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                Icon(Icons.Default.ExitToApp, contentDescription = null, tint = Color.White)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Cerrar Sesión", color = Color.White)
             }
         }
     }

@@ -19,8 +19,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -28,6 +34,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.protocolosinduztekapp.LoginScreen
+import com.example.protocolosinduztekapp.LoginViewModel
+import com.example.protocolosinduztekapp.repository.data.AppDatabase
+import com.example.protocolosinduztekapp.repository.data.UserDao
+import com.example.protocolosinduztekapp.view.ui.AdminDashboardScreen
 import com.example.protocolosinduztekapp.view.ui.DashboardScreen
 import com.example.protocolosinduztekapp.view.ui.DetalleEquipoScreen
 import com.example.protocolosinduztekapp.view.ui.EquiposScreen
@@ -42,8 +53,9 @@ import com.example.protocolosinduztekapp.view.utils.navPopExitTransition
 import com.example.protocolosinduztekapp.viewmodels.EquipoViewModel
 import com.example.protocolosinduztekapp.viewmodels.PruebaViewModel
 
-
 object Routes {
+    const val LOGIN = "login"
+    const val ADMIN_DASHBOARD = "admin_dashboard"
     const val DASHBOARD = "dashboard"
     const val FORMULARIO = "formulario"
     const val FORMULARIO_CON_EQUIPO = "formulario?equipoId={equipoId}"
@@ -57,7 +69,6 @@ object Routes {
     fun detalleEquipo(equipoId: Long) = "detalle_equipo/$equipoId"
     fun protocolo(pruebaId: Long) = "protocolo/$pruebaId"
 }
-
 
 data class ItemBarra(val ruta: String, val etiqueta: String, val icono: ImageVector)
 
@@ -73,14 +84,20 @@ fun AppNavigation(viewModel: PruebaViewModel) {
     val navController = rememberNavController()
     val pruebas by viewModel.listaPruebas.collectAsState()
 
-
     val equipoViewModel: EquipoViewModel = viewModel()
-
 
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
-    val mostrarBarra = itemsBarra.any { it.ruta == rutaActual }
 
+    // Estado para controlar si el usuario logueado es Administrador
+    var isAdmin by remember { mutableStateOf(false) }
+
+    // La barra inferior SOLO se muestra si el usuario NO es admin y está en las rutas del usuario normal
+    val mostrarBarra = !isAdmin && (
+            rutaActual == Routes.DASHBOARD ||
+                    rutaActual == Routes.EQUIPOS ||
+                    rutaActual == Routes.HISTORIAL
+            )
 
     fun irASeccion(ruta: String) {
         navController.navigate(ruta) {
@@ -93,7 +110,6 @@ fun AppNavigation(viewModel: PruebaViewModel) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-
             AnimatedVisibility(
                 visible = mostrarBarra,
                 enter = slideInVertically { it },
@@ -114,20 +130,60 @@ fun AppNavigation(viewModel: PruebaViewModel) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.DASHBOARD,
+            startDestination = Routes.LOGIN,
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
-
             enterTransition = navEnterTransition,
             exitTransition = navExitTransition,
             popEnterTransition = navPopEnterTransition,
             popExitTransition = navPopExitTransition
         ) {
-            composable(Routes.DASHBOARD) {
-                DashboardScreen(navController = navController, totalRegistros = pruebas.size)
+            composable(Routes.LOGIN) {
+                val context = LocalContext.current
+                val database = AppDatabase.obtenerBaseDatos(context)
+                val loginViewModel: LoginViewModel = viewModel(
+                    factory = LoginViewModelFactory(database.userDao())
+                )
+
+                LoginScreen(
+                    viewModel = loginViewModel,
+                    onNavigateToDashboard = { user ->
+                        val rol = user.role?.trim() ?: ""
+                        val esAdmin = rol.equals("ADMIN", ignoreCase = true) ||
+                                rol.equals("admin", ignoreCase = true) ||
+                                user.username.equals("admin", ignoreCase = true)
+
+                        isAdmin = esAdmin // Guardamos el estado global del rol
+
+                        if (esAdmin) {
+                            navController.navigate(Routes.ADMIN_DASHBOARD) {
+                                popUpTo(Routes.LOGIN) { inclusive = true }
+                            }
+                        } else {
+                            navController.navigate(Routes.DASHBOARD) {
+                                popUpTo(Routes.LOGIN) { inclusive = true }
+                            }
+                        }
+                    }
+                )
             }
-            // Formulario de prueba: "formulario" (sin equipo) o "formulario?equipoId=3" (con equipo elegido)
+
+            composable(Routes.ADMIN_DASHBOARD) {
+                AdminDashboardScreen(
+                    navController = navController,
+                    totalRegistros = pruebas.size,
+                    adminUsername = "Administrador"
+                )
+            }
+
+            composable(Routes.DASHBOARD) {
+                DashboardScreen(
+                    navController = navController,
+                    totalRegistros = pruebas.size
+                )
+            }
+
             composable(
                 route = Routes.FORMULARIO_CON_EQUIPO,
                 arguments = listOf(navArgument("equipoId") { type = NavType.LongType; defaultValue = 0L })
@@ -168,5 +224,15 @@ fun AppNavigation(viewModel: PruebaViewModel) {
                 )
             }
         }
+    }
+}
+
+class LoginViewModelFactory(private val userDao: UserDao) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return LoginViewModel(userDao) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

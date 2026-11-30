@@ -79,11 +79,11 @@ fun AdminDashboardScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Botón de Cerrar Sesión
+
             Button(
                 onClick = {
                     navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.LOGIN) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),

@@ -83,11 +83,11 @@ fun DashboardScreen(navController: NavController, totalRegistros: Int) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Botón de Cerrar Sesión
+
             Button(
                 onClick = {
                     navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.LOGIN) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true } // borra TODO el historial
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),

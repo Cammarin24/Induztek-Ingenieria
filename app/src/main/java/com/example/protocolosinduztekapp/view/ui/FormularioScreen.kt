@@ -2,6 +2,7 @@ package com.example.protocolosinduztekapp.view.ui
 
 import android.Manifest
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -67,7 +68,7 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
         }
     }
 
-    // --- RECURSO NATIVO 2: ubicación ---
+
     val obtenerUbicacion: () -> Unit = {
         viewModel.onUbicacionCargando()
         obtenerUbicacionActual(context) { latitud, longitud ->
@@ -100,6 +101,8 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
 
 
     if (mostrarCamara) {
+
+        BackHandler { mostrarCamara = false }
         CameraCapture(
             carpeta = "pruebas",
             onImageCaptured = { uri ->
@@ -204,7 +207,7 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                         Text("Obteniendo ubicación…")
                     }
                     estado.latitud != null && estado.longitud != null -> AssistChip(
-                        onClick = pedirUbicacion, // al tocar, actualiza la ubicación
+                        onClick = pedirUbicacion,
                         label = {
                             Text(String.format(Locale.US, "%.4f, %.4f", estado.latitud, estado.longitud))
                         },
@@ -223,13 +226,23 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
+
+                estado.errorGuardado?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = { viewModel.guardarFormulario() },
+                    enabled = !estado.guardando,
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Text("Guardar ")
+                    if (estado.guardando) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Guardar")
+                    }
                 }
             }
         }
@@ -258,4 +271,3 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
         )
     }
 }
-

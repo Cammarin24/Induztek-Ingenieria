@@ -12,13 +12,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 
-
 data class EquipoFormUiState(
+    val id: Long = 0,
     val codigo: String = "",
     val tipo: String = "",
     val marca: String = "",
@@ -50,7 +51,7 @@ data class DetalleEquipoUiState(
 class EquipoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.obtenerBaseDatos(application)
-    private val repository = InduztekRepository(db.equipoDao(), db.pruebaDao())
+    private val repository = InduztekRepository(db)
 
 
     val tiposEquipo = listOf(
@@ -69,6 +70,22 @@ class EquipoViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _formulario = MutableStateFlow(EquipoFormUiState())
     val formulario: StateFlow<EquipoFormUiState> = _formulario.asStateFlow()
+
+
+    fun cargarParaEditar(equipoId: Long) {
+        viewModelScope.launch {
+            repository.obtenerEquipo(equipoId)?.let { equipo ->
+                _formulario.value = EquipoFormUiState(
+                    id = equipo.id,
+                    codigo = equipo.codigo,
+                    tipo = equipo.tipo,
+                    marca = equipo.marca,
+                    instalacion = equipo.instalacion,
+                    fotoPlacaUri = equipo.fotoPlacaUri
+                )
+            }
+        }
+    }
 
     fun onCodigoChange(valor: String) {
         val codigo = valor.uppercase()
@@ -91,8 +108,11 @@ class EquipoViewModel(application: Application) : AndroidViewModel(application) 
         _formulario.update { it.copy(fotoPlacaUri = uri) }
     }
 
+
     fun guardarEquipo() {
         val estado = _formulario.value
+        if (estado.guardando) return
+
         val errorCodigo = Validaciones.validarCodigo(estado.codigo)
         val errorTipo = Validaciones.validarTipo(estado.tipo)
         val errorMarca = Validaciones.validarMarca(estado.marca)
@@ -114,6 +134,7 @@ class EquipoViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val resultado = repository.guardarEquipo(
                 EquipoEntity(
+                    id = estado.id,
                     codigo = estado.codigo.trim(),
                     tipo = estado.tipo,
                     marca = estado.marca.trim(),
@@ -124,6 +145,7 @@ class EquipoViewModel(application: Application) : AndroidViewModel(application) 
             resultado
                 .onSuccess { _formulario.update { it.copy(guardando = false, guardado = true) } }
                 .onFailure { error ->
+
                     _formulario.update { it.copy(guardando = false, errorCodigo = error.message) }
                 }
         }
@@ -143,17 +165,18 @@ class EquipoViewModel(application: Application) : AndroidViewModel(application) 
     fun cargarDetalle(equipoId: Long) {
         trabajoDetalle?.cancel()
         trabajoDetalle = viewModelScope.launch {
-            val equipo = repository.obtenerEquipo(equipoId)
-            repository.pruebasDeEquipo(equipoId).collect { pruebas ->
-                _detalle.value = DetalleEquipoUiState(
+            combine(
+                repository.observarEquipo(equipoId),
+                repository.pruebasDeEquipo(equipoId)
+            ) { equipo, pruebas ->
+                DetalleEquipoUiState(
                     equipo = equipo,
                     pruebas = pruebas,
                     comparacion = calcularComparacion(pruebas)
                 )
-            }
+            }.collect { _detalle.value = it }
         }
     }
-
 
 
     private fun calcularComparacion(pruebas: List<PruebaEntity>): Comparacion? {

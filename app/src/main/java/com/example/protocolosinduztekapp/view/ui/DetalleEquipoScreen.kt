@@ -45,6 +45,11 @@ fun DetalleEquipoScreen(navController: NavController, viewModel: EquipoViewModel
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
+                },
+                actions = {
+                    IconButton(onClick = { navController.navigate(Routes.editarEquipo(equipoId)) }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar equipo")
+                    }
                 }
             )
         },

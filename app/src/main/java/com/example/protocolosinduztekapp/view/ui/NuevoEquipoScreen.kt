@@ -24,7 +24,8 @@ import com.example.protocolosinduztekapp.viewmodels.EquipoViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NuevoEquipoScreen(navController: NavController, viewModel: EquipoViewModel) {
+fun NuevoEquipoScreen(navController: NavController, viewModel: EquipoViewModel, equipoId: Long = 0L) {
+    val esEdicion = equipoId != 0L
     val context = LocalContext.current
     val estado by viewModel.formulario.collectAsState()
 
@@ -41,9 +42,18 @@ fun NuevoEquipoScreen(navController: NavController, viewModel: EquipoViewModel) 
     }
 
 
+    LaunchedEffect(equipoId) {
+        if (esEdicion) viewModel.cargarParaEditar(equipoId)
+    }
+
+
     LaunchedEffect(estado.guardado) {
         if (estado.guardado) {
-            Toast.makeText(context, "Equipo registrado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                if (esEdicion) "Equipo actualizado" else "Equipo registrado",
+                Toast.LENGTH_SHORT
+            ).show()
             navController.popBackStack()
         }
     }
@@ -64,7 +74,7 @@ fun NuevoEquipoScreen(navController: NavController, viewModel: EquipoViewModel) 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nuevo Equipo") },
+                title = { Text(if (esEdicion) "Editar Equipo" else "Nuevo Equipo") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -180,11 +190,10 @@ fun NuevoEquipoScreen(navController: NavController, viewModel: EquipoViewModel) 
                     if (estado.guardando) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Guardar equipo")
+                        Text(if (esEdicion) "Guardar cambios" else "Guardar equipo")
                     }
                 }
             }
         }
     }
 }
-

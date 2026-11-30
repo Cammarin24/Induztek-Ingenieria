@@ -53,16 +53,17 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Botón de Ingresar
+
             Button(
                 onClick = {
                     viewModel.login { user ->
                         onNavigateToDashboard(user)
                     }
                 },
+                enabled = !viewModel.cargando,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Iniciar Sesión")
+                Text(if (viewModel.cargando) "Ingresando..." else "Iniciar Sesión")
             }
 
             // Mostrar mensaje de error si las credenciales fallan

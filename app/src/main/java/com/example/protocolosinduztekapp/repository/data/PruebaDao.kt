@@ -14,7 +14,7 @@ interface PruebaDao {
     @Query("SELECT * FROM tabla_pruebas ORDER BY id DESC")
     fun obtenerPruebas(): Flow<List<PruebaEntity>>
 
-    // Historial de un equipo (para la pantalla de detalle y la comparación)
+
     @Query("SELECT * FROM tabla_pruebas WHERE equipoId = :equipoId ORDER BY id DESC")
     fun obtenerPruebasPorEquipo(equipoId: Long): Flow<List<PruebaEntity>>
 
@@ -26,4 +26,12 @@ interface PruebaDao {
 
     @Delete
     suspend fun eliminarPrueba(prueba: PruebaEntity)
+
+
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarPruebas(pruebas: List<PruebaEntity>)
+
+    @Query("DELETE FROM tabla_pruebas")
+    suspend fun eliminarTodas()
 }

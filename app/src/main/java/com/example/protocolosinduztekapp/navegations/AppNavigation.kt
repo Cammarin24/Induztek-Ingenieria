@@ -1,5 +1,6 @@
 package com.example.protocolosinduztekapp.navegations
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -17,6 +18,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +39,7 @@ import androidx.navigation.navArgument
 import com.example.protocolosinduztekapp.LoginScreen
 import com.example.protocolosinduztekapp.LoginViewModel
 import com.example.protocolosinduztekapp.repository.data.AppDatabase
-import com.example.protocolosinduztekapp.repository.data.UserDao
+import com.example.protocolosinduztekapp.repository.InduztekRepository
 import com.example.protocolosinduztekapp.view.ui.AdminDashboardScreen
 import com.example.protocolosinduztekapp.view.ui.DashboardScreen
 import com.example.protocolosinduztekapp.view.ui.DetalleEquipoScreen
@@ -62,12 +64,15 @@ object Routes {
     const val HISTORIAL = "historial"
     const val EQUIPOS = "equipos"
     const val NUEVO_EQUIPO = "nuevo_equipo"
+    const val EDITAR_EQUIPO = "editar_equipo/{equipoId}"
     const val DETALLE_EQUIPO = "detalle_equipo/{equipoId}"
     const val PROTOCOLO = "protocolo/{pruebaId}"
 
     fun formularioConEquipo(equipoId: Long) = "formulario?equipoId=$equipoId"
     fun detalleEquipo(equipoId: Long) = "detalle_equipo/$equipoId"
     fun protocolo(pruebaId: Long) = "protocolo/$pruebaId"
+
+    fun editarEquipo(equipoId: Long) = "editar_equipo/$equipoId"
 }
 
 data class ItemBarra(val ruta: String, val etiqueta: String, val icono: ImageVector)
@@ -84,15 +89,25 @@ fun AppNavigation(viewModel: PruebaViewModel) {
     val navController = rememberNavController()
     val pruebas by viewModel.listaPruebas.collectAsState()
 
+
+    val contexto = LocalContext.current
+    val mensaje by viewModel.mensaje.collectAsState()
+    LaunchedEffect(mensaje) {
+        mensaje?.let {
+            Toast.makeText(contexto, it, Toast.LENGTH_LONG).show()
+            viewModel.mensajeMostrado()
+        }
+    }
+
     val equipoViewModel: EquipoViewModel = viewModel()
 
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
 
-    // Estado para controlar si el usuario logueado es Administrador
+
     var isAdmin by remember { mutableStateOf(false) }
 
-    // La barra inferior SOLO se muestra si el usuario NO es admin y está en las rutas del usuario normal
+
     val mostrarBarra = !isAdmin && (
             rutaActual == Routes.DASHBOARD ||
                     rutaActual == Routes.EQUIPOS ||
@@ -143,7 +158,7 @@ fun AppNavigation(viewModel: PruebaViewModel) {
                 val context = LocalContext.current
                 val database = AppDatabase.obtenerBaseDatos(context)
                 val loginViewModel: LoginViewModel = viewModel(
-                    factory = LoginViewModelFactory(database.userDao())
+                    factory = LoginViewModelFactory(InduztekRepository(database))
                 )
 
                 LoginScreen(
@@ -154,7 +169,8 @@ fun AppNavigation(viewModel: PruebaViewModel) {
                                 rol.equals("admin", ignoreCase = true) ||
                                 user.username.equals("admin", ignoreCase = true)
 
-                        isAdmin = esAdmin // Guardamos el estado global del rol
+                        isAdmin = esAdmin
+                        viewModel.sincronizar()
 
                         if (esAdmin) {
                             navController.navigate(Routes.ADMIN_DASHBOARD) {
@@ -204,6 +220,16 @@ fun AppNavigation(viewModel: PruebaViewModel) {
                 NuevoEquipoScreen(navController = navController, viewModel = equipoViewModel)
             }
             composable(
+                route = Routes.EDITAR_EQUIPO,
+                arguments = listOf(navArgument("equipoId") { type = NavType.LongType })
+            ) { entry ->
+                NuevoEquipoScreen(
+                    navController = navController,
+                    viewModel = equipoViewModel,
+                    equipoId = entry.arguments?.getLong("equipoId") ?: 0L
+                )
+            }
+            composable(
                 route = Routes.DETALLE_EQUIPO,
                 arguments = listOf(navArgument("equipoId") { type = NavType.LongType })
             ) { entry ->
@@ -227,11 +253,11 @@ fun AppNavigation(viewModel: PruebaViewModel) {
     }
 }
 
-class LoginViewModelFactory(private val userDao: UserDao) : ViewModelProvider.Factory {
+class LoginViewModelFactory(private val repository: InduztekRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return LoginViewModel(userDao) as T
+            return LoginViewModel(repository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

@@ -43,15 +43,6 @@ abstract class AppDatabase : RoomDatabase() {
                 super.onOpen(db)
 
                 db.execSQL(
-                    "INSERT OR IGNORE INTO tabla_equipos (codigo, tipo, marca, instalacion, fotoPlacaUri) VALUES " +
-                            "('TR-001', 'Transformador', 'Rhona', 'S/E Norte', NULL), " +
-                            "('TR-002', 'Transformador', 'Schneider', 'Planta Sur', NULL), " +
-                            "('RL-014', 'Relé de protección', 'ABB', 'S/E Norte', NULL), " +
-                            "('CB-207', 'Cable MT 15 kV', 'Nexans', 'Planta Sur', NULL), " +
-                            "('CL-003', 'Celda de media tensión', 'Siemens', 'S/E Norte', NULL)"
-                )
-
-                db.execSQL(
                     "INSERT OR IGNORE INTO users (id, username, password, role) VALUES " +
                             "(1, 'admin', '123', 'ADMIN'), " +
                             "(2, 'user', '123', 'USER')"

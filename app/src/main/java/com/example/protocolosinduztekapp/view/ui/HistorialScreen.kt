@@ -23,7 +23,6 @@ import com.example.protocolosinduztekapp.repository.models.PruebaEntity
 import com.example.protocolosinduztekapp.viewmodels.PruebaViewModel
 import java.util.Locale
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistorialScreen(navController: NavController, viewModel: PruebaViewModel, pruebas: List<PruebaEntity>) {
@@ -71,7 +70,7 @@ fun HistorialScreen(navController: NavController, viewModel: PruebaViewModel, pr
                         Card(
                             onClick = { navController.navigate(Routes.protocolo(item.id)) },
                             modifier = Modifier
-                                .animateItem() // ANIMACIÓN 4: las tarjetas se acomodan al eliminar
+                                .animateItem()
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -107,7 +106,6 @@ fun HistorialScreen(navController: NavController, viewModel: PruebaViewModel, pr
                                     Text("Equipo: ${item.tipoEquipo}", style = MaterialTheme.typography.titleSmall)
                                     Text("Código: ${item.codigoEquipo} | Medición: ${item.valorMedicion}", style = MaterialTheme.typography.bodyMedium)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    // Fecha registrada automáticamente
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             Icons.Default.Schedule,
@@ -137,6 +135,18 @@ fun HistorialScreen(navController: NavController, viewModel: PruebaViewModel, pr
                                     }
                                 }
 
+                                IconButton(
+                                    onClick = {
+                                        viewModel.cargarPruebaParaEditar(item.id)
+                                        navController.navigate(Routes.FORMULARIO)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Editar",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
 
                                 IconButton(onClick = { pruebaAEliminar = item }) {
                                     Icon(
@@ -152,7 +162,6 @@ fun HistorialScreen(navController: NavController, viewModel: PruebaViewModel, pr
             }
         }
     }
-
 
     pruebaAEliminar?.let { prueba ->
         AlertDialog(

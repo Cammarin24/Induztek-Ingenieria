@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-
 data class FormularioUiState(
+    val editandoId: Long? = null,
     val equipoId: Long? = null,
     val equipoTexto: String = "",
     val medicion: String = "",
@@ -34,7 +34,6 @@ data class FormularioUiState(
     val errorGuardado: String? = null,
     val guardado: Boolean = false
 )
-
 
 data class ProtocoloUiState(
     val prueba: PruebaEntity? = null,
@@ -57,7 +56,6 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
     val equipos: StateFlow<List<EquipoEntity>> = repository.equipos
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
@@ -65,10 +63,8 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
         _mensaje.value = null
     }
 
-
     private val _sincronizando = MutableStateFlow(false)
     val sincronizando: StateFlow<Boolean> = _sincronizando.asStateFlow()
-
 
     fun sincronizar() {
         if (_sincronizando.value) return
@@ -79,7 +75,6 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
             _sincronizando.value = false
         }
     }
-
 
     private val _formulario = MutableStateFlow(FormularioUiState())
     val formulario: StateFlow<FormularioUiState> = _formulario.asStateFlow()
@@ -122,10 +117,33 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
         _formulario.update { it.copy(cargandoUbicacion = false, errorUbicacion = mensaje) }
     }
 
+    fun cargarPruebaParaEditar(pruebaId: Long) {
+        viewModelScope.launch {
+            val prueba = repository.obtenerPrueba(pruebaId) ?: return@launch
+            val equipo = equipos.value.firstOrNull { it.id == prueba.equipoId }
+                ?: repository.obtenerEquipo(prueba.equipoId)
+
+            _formulario.value = FormularioUiState(
+                editandoId = prueba.id,
+                equipoId = prueba.equipoId,
+                equipoTexto = equipo?.let { "${it.codigo} · ${it.tipo}" }
+                    ?: "${prueba.codigoEquipo} · ${prueba.tipoEquipo}",
+                medicion = prueba.valorMedicion,
+                fotoUri = prueba.fotoUri,
+                latitud = prueba.latitud,
+                longitud = prueba.longitud
+            )
+        }
+    }
 
     fun guardarFormulario() {
         val estado = _formulario.value
         if (estado.guardando) return
+
+        if (estado.editandoId != null) {
+            guardarEdicionPrueba(estado, estado.editandoId)
+            return
+        }
 
         val errorEquipo = Validaciones.validarEquipo(estado.equipoId)
         val errorMedicion = Validaciones.validarMedicion(estado.medicion)
@@ -149,7 +167,7 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
                     codigoEquipo = equipo.codigo,
                     tipoEquipo = equipo.tipo,
                     valorMedicion = estado.medicion.trim(),
-                    fecha = "",                      // la fecha la pone el backend
+                    fecha = "", // la fecha la pone el backend
                     fotoUri = estado.fotoUri,
                     latitud = estado.latitud,
                     longitud = estado.longitud
@@ -162,14 +180,42 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun guardarEdicionPrueba(estado: FormularioUiState, pruebaId: Long) {
+        val errorMedicion = Validaciones.validarMedicion(estado.medicion)
+        if (errorMedicion != null) {
+            _formulario.update { it.copy(errorMedicion = errorMedicion) }
+            return
+        }
+
+        _formulario.update { it.copy(guardando = true, errorGuardado = null) }
+        viewModelScope.launch {
+            val actual = repository.obtenerPrueba(pruebaId)
+            val pruebaEditada = PruebaEntity(
+                id = pruebaId,
+                equipoId = actual?.equipoId ?: (estado.equipoId ?: 0L),
+                codigoEquipo = actual?.codigoEquipo ?: estado.equipoTexto.substringBefore(" · "),
+                tipoEquipo = actual?.tipoEquipo ?: estado.equipoTexto.substringAfter(" · ", ""),
+                valorMedicion = estado.medicion.trim(),
+                fecha = actual?.fecha.orEmpty(),
+                fotoUri = estado.fotoUri,
+                latitud = estado.latitud,
+                longitud = estado.longitud
+            )
+
+            repository.actualizarPrueba(pruebaEditada)
+                .onSuccess { _formulario.update { it.copy(guardando = false, guardado = true) } }
+                .onFailure { error ->
+                    _formulario.update { it.copy(guardando = false, errorGuardado = error.message) }
+                }
+        }
+    }
+
     fun limpiarFormulario() {
         _formulario.value = FormularioUiState()
     }
 
-
     private val _protocolo = MutableStateFlow(ProtocoloUiState())
     val protocolo: StateFlow<ProtocoloUiState> = _protocolo.asStateFlow()
-
 
     fun cargarProtocolo(pruebaId: Long) {
         viewModelScope.launch {
@@ -192,7 +238,6 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
                 .onFailure { cargarProtocoloLocal(pruebaId) }
         }
     }
-
 
     private suspend fun cargarProtocoloLocal(pruebaId: Long) {
         val prueba = repository.obtenerPrueba(pruebaId)
@@ -217,7 +262,6 @@ class PruebaViewModel(application: Application) : AndroidViewModel(application) 
             cargando = false
         )
     }
-
 
     fun eliminarPrueba(prueba: PruebaEntity) {
         viewModelScope.launch {

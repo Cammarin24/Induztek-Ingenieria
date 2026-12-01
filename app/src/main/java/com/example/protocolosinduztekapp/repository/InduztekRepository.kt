@@ -146,4 +146,18 @@ class InduztekRepository(
             Result.failure(Exception(e.message ?: "Error inesperado"))
         }
     }
+
+    suspend fun actualizarPrueba(prueba: PruebaEntity): Result<Long> {
+        val body = PruebaRequest(
+            equipoId = prueba.equipoId,
+            valorMedicion = prueba.valorMedicion,
+            fotoUri = prueba.fotoUri,
+            latitud = prueba.latitud,
+            longitud = prueba.longitud
+        )
+        return ejecutar { api.actualizarPrueba(prueba.id, body) }.map { dto ->
+            pruebaDao.insertarPrueba(dto.toEntity())
+            dto.id
+        }
+    }
 }

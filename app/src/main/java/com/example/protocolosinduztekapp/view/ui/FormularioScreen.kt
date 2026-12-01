@@ -17,57 +17,59 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.protocolosinduztekapp.view.utils.AnimacionEntradaFormulario
 import com.example.protocolosinduztekapp.view.utils.CameraCapture
+import com.example.protocolosinduztekapp.view.utils.IconoEstado
 import com.example.protocolosinduztekapp.view.utils.PhotoBox
 import com.example.protocolosinduztekapp.view.utils.obtenerUbicacionActual
 import com.example.protocolosinduztekapp.view.utils.tienePermisoUbicacion
 import com.example.protocolosinduztekapp.viewmodels.PruebaViewModel
 import java.util.Locale
-import com.example.protocolosinduztekapp.view.utils.IconoEstado
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, equipoIdInicial: Long = 0L) {
+fun FormularioScreen(
+    navController: NavController,
+    viewModel: PruebaViewModel,
+    equipoIdInicial: Long = 0L
+) {
     val context = LocalContext.current
     val estado by viewModel.formulario.collectAsState()
     val equipos by viewModel.equipos.collectAsState()
-    LaunchedEffect(equipoIdInicial, equipos) {
-        if (equipoIdInicial > 0) viewModel.preseleccionarEquipo(equipoIdInicial)
+    val esEdicion = estado.editandoId != null
+
+    LaunchedEffect(equipoIdInicial, equipos, esEdicion) {
+        if (!esEdicion && equipoIdInicial > 0) {
+            viewModel.preseleccionarEquipo(equipoIdInicial)
+        }
     }
 
-
     var menuAbierto by remember { mutableStateOf(false) }
-
-
     var mostrarCamara by rememberSaveable { mutableStateOf(false) }
-
-
     var mostrarDialogoUbicacion by remember { mutableStateOf(false) }
-
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
-
 
     DisposableEffect(Unit) {
         onDispose { viewModel.limpiarFormulario() }
     }
 
-
     LaunchedEffect(estado.guardado) {
         if (estado.guardado) {
-            Toast.makeText(context, "¡Protocolo guardado con éxito!", Toast.LENGTH_SHORT).show()
+            val textoToast = if (esEdicion) {
+                "¡Protocolo actualizado con éxito!"
+            } else {
+                "¡Protocolo guardado con éxito!"
+            }
+            Toast.makeText(context, textoToast, Toast.LENGTH_SHORT).show()
             navController.popBackStack()
         }
     }
-
 
     val obtenerUbicacion: () -> Unit = {
         viewModel.onUbicacionCargando()
@@ -79,7 +81,6 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
             }
         }
     }
-
 
     val permisoUbicacionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -99,9 +100,7 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
         }
     }
 
-
     if (mostrarCamara) {
-
         BackHandler { mostrarCamara = false }
         CameraCapture(
             carpeta = "pruebas",
@@ -117,7 +116,7 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nuevo Protocolo") },
+                title = { Text(if (esEdicion) "Editar Protocolo" else "Nuevo Protocolo") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -138,17 +137,22 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
             ) {
 
                 ExposedDropdownMenuBox(
-                    expanded = menuAbierto,
-                    onExpandedChange = { menuAbierto = it }
+                    expanded = !esEdicion && menuAbierto,
+                    onExpandedChange = { if (!esEdicion) menuAbierto = it }
                 ) {
                     OutlinedTextField(
                         value = estado.equipoTexto,
                         onValueChange = {},
                         readOnly = true,
+                        enabled = !esEdicion,
                         label = { Text("Equipo") },
                         placeholder = { Text("Selecciona un equipo") },
                         leadingIcon = { Icon(Icons.Default.ElectricalServices, contentDescription = null) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAbierto) },
+                        trailingIcon = {
+                            if (!esEdicion) {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAbierto)
+                            }
+                        },
                         isError = estado.errorEquipo != null,
                         supportingText = { estado.errorEquipo?.let { Text(it) } },
                         modifier = Modifier
@@ -156,7 +160,7 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                             .fillMaxWidth()
                     )
                     ExposedDropdownMenu(
-                        expanded = menuAbierto,
+                        expanded = !esEdicion && menuAbierto,
                         onDismissRequest = { menuAbierto = false }
                     ) {
                         equipos.forEach { equipo ->
@@ -184,7 +188,6 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                     modifier = Modifier.fillMaxWidth()
                 )
 
-
                 Text("Foto de evidencia (opcional)", style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -196,7 +199,6 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-
 
                 Text("Ubicación de la prueba (opcional)", style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.height(4.dp))
@@ -226,7 +228,6 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-
                 estado.errorGuardado?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -241,13 +242,12 @@ fun FormularioScreen(navController: NavController, viewModel: PruebaViewModel, e
                     if (estado.guardando) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Guardar")
+                        Text(if (esEdicion) "Actualizar" else "Guardar")
                     }
                 }
             }
         }
     }
-
 
     if (mostrarDialogoUbicacion) {
         AlertDialog(

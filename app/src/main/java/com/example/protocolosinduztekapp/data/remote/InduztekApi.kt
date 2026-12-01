@@ -52,6 +52,12 @@ interface InduztekApi {
     @DELETE("api/pruebas/{id}")
     suspend fun eliminarPrueba(@Path("id") id: Long): Response<Unit>
 
+    @PUT("api/pruebas/{id}")
+    suspend fun actualizarPrueba(
+        @Path("id") id: Long,
+        @Body body: PruebaRequest
+    ): Response<PruebaDto>
+
     @GET("api/pruebas/{id}/protocolo")
     suspend fun obtenerProtocolo(@Path("id") id: Long): Response<ProtocoloDto>
 }
